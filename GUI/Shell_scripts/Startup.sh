@@ -21,7 +21,7 @@ bash Pull.sh
 bash Copy.sh
 
 # 2. Start the webservice (no point in starting the jobs if this does not work)
-if ! webservice --backend=kubernetes $PYTHON_IMAGE start; then
+if ! toolforge jobs run --webservice -- image $PYTHON_IMAGE; then
     echo "The webservice did not start (already running? see: webservice status). Background jobs NOT started."
     exit 1
 fi

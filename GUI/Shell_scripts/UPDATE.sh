@@ -6,4 +6,8 @@ bash Copy.sh
 # webservice --backend=kubernetes python3.11 restart
 # Python 3.13: webservice --backend=kubernetes python3.13 restart
 
+# Restarting the webservice
+toolforge jobs delete webservice
+toolforge jobs run --webservice --image python3.11
+
 # EOF

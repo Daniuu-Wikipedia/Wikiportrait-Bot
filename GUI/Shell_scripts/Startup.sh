@@ -17,8 +17,7 @@ cd "$(dirname "$0")"  # The other scripts are called by name: they sit in the sa
 
 # 1. Get the latest code from GitHub & copy it into place (webservice directory, ~/Shell)
 # Their exit codes are not checked: Copy.sh ends with removing files that are often not there (harmless)
-bash Pull.sh
-bash Copy.sh
+# Removed, to be run from UPDATE.sh
 
 # 2. Start the webservice (no point in starting the jobs if this does not work)
 if ! toolforge jobs run --webservice --image $PYTHON_IMAGE; then

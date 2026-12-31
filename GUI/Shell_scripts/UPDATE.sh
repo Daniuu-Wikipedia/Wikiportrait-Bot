@@ -8,6 +8,6 @@ bash Copy.sh
 
 # Restarting all jobs & background jobs
 toolforge jobs flush
-toolforge jobs Startup.sh 
+bash ~/Shell/Startup.sh
 
 # EOF

@@ -4,15 +4,22 @@ A module to couple Wikiportret Core to some very handy Flask utilities
 # import flask
 import toolforge
 
+from Wikiportret_author_list import simplify
 from Wikiportret_core import Image, NlBot, ProcessingError
 import Wikiportret_db_utils as dbut
 import Wikiportret_job_signature as job_signature
 import datetime as dt
 import json
+import os
 import re
 
 # Templates that mark a file on Commons as a Wikiportret upload (same patterns as Image.ticket)
 TICKET_TEMPLATES = (r'\{\{wikiportrait2\|\d{16}', r'\{\{PermissionTicket\|id=\d{16}')
+
+# Authors that have their own category on Commons, see WebImage.set_author_category
+# Maintained by hand, as {"author": "category"}: the author as written behind 'Author=' on the file pages, but
+# without links (see Image.author), the category without 'Category:'. Capitals, accents & punctuation do not matter
+AUTHORS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'author_categories.json')
 
 
 class WebImage(Image):
@@ -56,7 +63,20 @@ class WebImage(Image):
         """The fields that are signed when a job is submitted (and checked before the bot account may finish it)"""
         return {'session_id': session_number, 'operator_id': operator_id, 'page': self.name, 'file': self.file,
                 'qid': self.qid, 'mid': self.mid, 'caption': self.caption, 'category': self.catname,
-                'summary': self.sum}
+                'summary': self.sum, 'author_category': self.author_category}
+
+    def set_author_category(self):
+        """
+        Suggest the category of the author, for the review form. Uses only AUTHORS_FILE and the text of the file page
+        that was loaded already, so this costs no request to the wikis and no db query.
+        Authors that are not in the file keep None: add_category then asks Commons, as it always did.
+        """
+        try:
+            with open(AUTHORS_FILE, encoding='utf8') as f:
+                categories = {simplify(author): category for author, category in json.load(f).items()}
+            self.author_category = categories.get(simplify(self.author or ''))
+        except (OSError, ValueError) as error:  # A typo in the file may not block the uploads
+            print(f'Could not read {AUTHORS_FILE}: {error!r}')
 
     def verify_job_signature(self, config, session_number, operator_id, signature):
         """Refuse to continue (UnverifiedTargetError) if the job was not signed by the web app, see job_signature"""
@@ -138,16 +158,19 @@ class WebImage(Image):
         if connection is None:
             connection = toolforge.toolsdb(self.dbname)
         query = """
-        INSERT INTO input_data (`session_id`, `custom_caption`, `category_name`, `edit_summary`, `ticket`)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO input_data (`session_id`, `custom_caption`, `category_name`, `edit_summary`, `ticket`,
+                                `author_category`)
+        VALUES (%s, %s, %s, %s, %s, %s)
         ON DUPLICATE KEY UPDATE
         category_name = VALUES(category_name),
         edit_summary = VALUES(edit_summary),
-        custom_caption = VALUES(custom_caption)
+        custom_caption = VALUES(custom_caption),
+        author_category = VALUES(author_category)
         ;
         """
         dbut.adjust_db(query, self.dbname, connection=connection,
-                       params=(session_number, self.caption, self.catname, self.sum, self.ticket_number))
+                       params=(session_number, self.caption, self.catname, self.sum, self.ticket_number,
+                               self.author_category))
 
         if self.date is not None:
             query = """
@@ -311,7 +334,7 @@ def attribute_open_jobs(config, user_id, username):
     connection = toolforge.toolsdb(dbname)
     try:
         jobs = dbut.query_db(OPEN_JOBS_QUERY, dbname, need_all=True, connection=connection, params=(user_id,))
-        for session_id, page, file, signature, qid, mid, caption, category, summary in jobs:
+        for session_id, page, file, signature, qid, mid, caption, category, summary, author_category in jobs:
             try:
                 if caption is None:
                     # The job object would generate a caption (from the date): that cannot be redone from the db alone
@@ -321,6 +344,7 @@ def attribute_open_jobs(config, user_id, username):
                           'qid': qid, 'mid': mid, 'caption': caption,
                           # Same defaults as Image.catname & Image.sum when nothing is stored
                           'category': page if category is None else category,
+                          'author_category': author_category,
                           'summary': f'Processing image of {page}' if summary is None else summary}
                 was_signed = job_signature.verify_job(config, signature, **fields)
                 fields['summary'] = attributed_summary(fields['summary'], username)
@@ -340,7 +364,8 @@ def attribute_open_jobs(config, user_id, username):
 
 # The open jobs of an operator with all signed fields, from the columns _create_from_db reads them from
 OPEN_JOBS_QUERY = """
-SELECT s.session_id, s.page, s.file, s.signature, c.qid, c.mid, i.custom_caption, i.category_name, i.edit_summary
+SELECT s.session_id, s.page, s.file, s.signature, c.qid, c.mid, i.custom_caption, i.category_name, i.edit_summary,
+       i.author_category
 FROM sessions s
 JOIN claims c ON c.session_id = s.session_id
 JOIN input_data i ON i.session_id = s.session_id
@@ -509,6 +534,7 @@ def _create_from_db(session_number, config, retrieve_claims, adjust_input_data, 
                 output.birth = date_from_db(result[7])
             if result[8] is not None:
                 output.death = date_from_db(result[8])
+            output.author_category = result[9]  # None (not known) and '' (do not add one) are different things
             # Result 3 = ticket number, we don't need it for now
             # Result 6 = used only for the db and cleanup scripts
 

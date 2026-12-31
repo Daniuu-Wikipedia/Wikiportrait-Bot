@@ -320,6 +320,10 @@ class Image:
                 'CC-BY-SA-2.0': 19068220,
                 'CC-BY-4.0': 20007257}  # This dictionary links the relevant images to their structured data on Wikidata
 
+    # How the category of an author is named on Commons, the most common one first (followed by the name of the author)
+    # Keep in sync with WORDINGS in GUI/Wikiportret_author_list.py
+    AUTHOR_WORDINGS = ('Photographs by', 'Images by', 'Photos by', 'Pictures by')
+
     def __init__(self, file, name):
         """
         This function will do some construction works
@@ -352,6 +356,9 @@ class Image:
         self._licence = 'CC-BY-SA 4.0'  # Use CC-BY-SA 4.0 as default value (drives properties)
         self._customcaption = None  # Allow for a manual override of the caption
         self._customcatname = None
+        # Category of the author, e.g. 'Photographs by Hans Reefman'
+        # None: not decided yet, so add_category looks it up on Commons. Empty string: do not add one
+        self.author_category = None
 
         # 20260313 - add check for dates with year-only precision
         # Two booleans, False is date of birth/death is not accurate to 1 day (or None)
@@ -548,6 +555,35 @@ class Image:
     @catname.deleter
     def catname(self):
         self._customcatname = None
+
+    @property
+    def author(self):
+        """
+        The author according to the file page on Commons (comtext, no request is made), None if not found.
+        Only the name: links to (other) wikis and websites are removed
+        """
+        match = re.search(r'^[^\S\n]*\|\s*Author[^\S\n]*=[^\S\n]*(\S.*?)[^\S\n]*$', self.comtext or '',
+                          re.MULTILINE | re.IGNORECASE)
+        if match is None:
+            return None
+        name = re.sub(r'\[\[(?:[^]|]*\|)?([^]|]*)]]', r'\1', match.group(1))  # [[:nl:Name|Name]] -> Name
+        return re.sub(r'\[?https?://\S+', '', name).strip(' ,/[]') or None
+
+    def find_author_category(self):
+        """
+        Ask Commons whether the author has their own category with files (one request for all AUTHOR_WORDINGS).
+        Returns its name, '' if there is none
+        """
+        if self.author is None:
+            return ''
+        categories = [f'{wording} {self.author}' for wording in self.AUTHOR_WORDINGS]
+        response = self._commons.get({'action': 'query',
+                                      'prop': 'categoryinfo',
+                                      'titles': '|'.join(f'Category:{category}' for category in categories)})
+        with_files = {page.get('title') for page in response.get('query', {}).get('pages', {}).values()
+                      if page.get('categoryinfo', {}).get('files')  # Excludes subcats
+                      and 'missing' not in page}  # A red link can contain files too, but is no existing category
+        return next((category for category in categories if f'Category:{category}' in with_files), '')
 
     # Do a first task - make the category on commons
     def make_cat(self):
@@ -1065,30 +1101,20 @@ class Image:
         """This function will append the category generated before if it is not yet in the Commons datasheet"""
         if self.comtext is None:
             self.get_commons_text()
-        cat = f'[[Category:{self.catname}]]'
-        if cat in self.comtext:
-            print('The category was already in the text')
-            return None
+        categories = [self.catname]
 
         # 20260926 - also check if the author has their own category (example: Photographs by Hans Reefman)
-        author_match = re.search(
-            r"^\s*\|\s*Author\s*=\s*(.+?)\s*$",
-            self.comtext,
-            re.MULTILINE | re.IGNORECASE
-        )
-        if author_match:
-            author = author_match.group(1).strip()
-            photographer_cat = f"Photographs by {author}"
-            params = {
-                "action": "query",
-                "list": "categorymembers",
-                "cmtitle": f"Category:{photographer_cat}",
-                "cmlimit": 1,
-                "cmtype": "file"  # excludes subcats
-            }
-            response = self._commons.get(params)
-            if response.get('query') is not None and response['query']['categorymembers']:
-                cat += f'\n[[Category:{photographer_cat}]]'
+        # Only asked to Commons if it is not known yet (the web interface normally knows it, see WebImage)
+        if self.author_category is not None:
+            categories.append(self.author_category)
+        elif f'[[Category:{self.catname}]]' not in self.comtext:
+            categories.append(self.find_author_category())
+
+        cat = '\n'.join(link for link in (f'[[Category:{name}]]' for name in categories if name)
+                        if link not in self.comtext)
+        if not cat:
+            print('The category was already in the text')
+            return None
 
         dic = {'action': 'edit',
                'bot': True,

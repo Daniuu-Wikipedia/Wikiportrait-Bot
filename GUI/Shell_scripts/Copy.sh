@@ -8,6 +8,10 @@ cd ~/Wikiportrait-Bot/GUI
 # Copy the new Python files to the usual directory
 cp *.py ~/www/python/src
 
+# Copy the list of authors that have their own category on Commons
+# This undoes what the monthly refresh added since the last commit. To add it again: toolforge jobs restart authorlist
+cp author_categories.json ~/www/python/src
+
 # Copy templates into new file
 cp -r templates ~/www/python/src/
 

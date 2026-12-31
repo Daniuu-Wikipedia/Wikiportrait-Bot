@@ -74,6 +74,7 @@ def background_load(session_id, config):
         bot.prepare_image_data()  # Load stuff in the background
         bot.get_commons_claims()
         bot.ini_wikidata()
+        bot.set_author_category()  # From a local file: no request, no query
         # We need to clearly communicate with the db !!!
         bot.write_to_db(session_id, conn)
         bot.input_data_to_db(session_id, conn)

@@ -13,3 +13,7 @@ toolforge jobs run background --command "./www/python/venv/bin/python3 ./www/pyt
 
 # Addition: deal with maxlagged images
 toolforge jobs run maxlaghandler --command "./www/python/venv/bin/python3 ./www/python/src/Wikiportret_maxlag_handler.py" --image $PYTHON_IMAGE --schedule "*/5 * * * *"
+
+# Refresh the list of authors that have their own category on Commons (author_categories.json), once a month
+# Refresh it right now: toolforge jobs restart authorlist
+toolforge jobs run authorlist --command "./www/python/venv/bin/python3 ./www/python/src/Wikiportret_author_list.py" --image $PYTHON_IMAGE --schedule "@monthly"

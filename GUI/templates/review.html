@@ -88,15 +88,12 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="license">Licentie</label>
+                        <label for="i23">Categorie van de auteur op Commons</label>
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <input type="checkbox" id="check23" name="checklicence">
-                            <select id="license" name="licencevalue" class="form-input" disabled>
-                                <option value="Commons" selected>Inladen vanaf Commons</option>
-                                {% for option in license_options %}
-                                    <option value="{{ option }}">{{ option }}</option>
-                                {% endfor %}
-                            </select>
+                            <input type="checkbox" id="check23" name="checkauthorcat">
+                            <input type="text" id="i23" name="authorcatvalue" class="form-input" maxlength="240"
+                                   value="{{ bot.author_category or '' }}"
+                                   placeholder="{{ 'Onbekend: wordt opgezocht, tenzij aangevinkt' if bot.author_category is none else 'Geen' }}" disabled>
                         </div>
                     </div>
 
@@ -133,7 +130,6 @@
 
             <!-- Scripts -->
             <script src="{{ url_for('static', filename='js/checkbox_input_text.js') }}"></script>
-            <script src="{{ url_for('static', filename='js/checkbox_selector.js') }}"></script>
             <script src="{{ url_for('static', filename='js/date_validator.js') }}"></script>
         </form>
     </div>

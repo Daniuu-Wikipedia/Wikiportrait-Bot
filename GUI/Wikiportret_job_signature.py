@@ -46,6 +46,8 @@ SETUP
 1. Generate a key:  python -c "import secrets; print(secrets.token_hex(32))"
    and store it as the envvar WPOR_JOB_SIGNING_KEY (or in config.toml as  JOB_SIGNING_KEY = "<the key>").
 2. Add the column once:  ALTER TABLE `sessions` ADD COLUMN `signature` CHAR(64) NULL DEFAULT NULL;
+3. Same for the category of the author (must be the last column of the table, it is read by position):
+   ALTER TABLE `input_data` ADD COLUMN `author_category` VARCHAR(255) NULL DEFAULT NULL;
 Without a key no signature is made, and the bot fallback refuses every job (it fails closed).
 """
 
@@ -53,7 +55,7 @@ import hashlib
 import hmac
 import json
 
-PURPOSE = 'wikiportret-job-v1'  # Bump the version if the signed fields ever change
+PURPOSE = 'wikiportret-job-v2'  # Bump the version if the signed fields ever change
 MIN_KEY_LENGTH = 32  # Characters; token_hex(32) gives 64
 
 
@@ -70,7 +72,7 @@ def _canonical(fields):
     data = {'purpose': PURPOSE,
             'session_id': int(fields['session_id']),
             'operator_id': int(fields['operator_id'])}
-    for name in ('page', 'file', 'qid', 'mid', 'caption', 'category', 'summary'):
+    for name in ('page', 'file', 'qid', 'mid', 'caption', 'category', 'summary', 'author_category'):
         value = fields[name]
         data[name] = None if value is None else str(value)
     return json.dumps(data, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('ascii')

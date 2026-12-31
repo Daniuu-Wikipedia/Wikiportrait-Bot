@@ -443,6 +443,7 @@ def review():
                 self.caption = "Een dummy bijschrift voor testdoeleinden."
                 self.sum = "Test upload via lokale development mode."
                 self.catname = "People from Mock City"
+                self.author_category = "Photographs by Hans Reefman"
             def input_data_to_db(self, sid): pass
 
         bot_object = MockBot()
@@ -455,8 +456,6 @@ def review():
                                         user=flask.session['username'])  # Raises a 403 for foreign sessions
     # bot_object.verify_OAuth(app.config, user=flask.session['username'])
     return flask.render_template('review.html',
-                                 license_options=wcl.WebImage.licenses.keys(),
-                                 selected_license='CC-BY-SA 4.0',
                                  bot=bot_object,
                                  errors=session_errors(),  # Warnings of the loading, e.g. an invalid date
                                  user_name=flask.session['username'])
@@ -500,8 +499,9 @@ def submit():
         if 'checkcaption' in flask.request.form:  # Custom caption
             bot_object.caption = flask.request.form['captionvalue'].strip()
             update_dict['custom_caption'] = bot_object.caption
-        if 'checklicence' in flask.request.form:  # Custom license, there is still a bug here...
-            bot_object.license = flask.request.form['licencevalue'].strip()
+        if 'checkauthorcat' in flask.request.form:  # Category of the author (left empty: do not add one)
+            bot_object.author_category = flask.request.form['authorcatvalue'].strip().removeprefix('Category:').strip()
+            update_dict['author_category'] = bot_object.author_category
 
         # Overwrite some custom data in the db if needed
         if update_dict:

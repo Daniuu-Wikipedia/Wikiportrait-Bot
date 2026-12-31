@@ -19,6 +19,8 @@ dist/*
 GUI/Wikiportret_core.py
 /GUI/Wikiportret_core.py
 *.json
+# Exception: the list of authors with their own category on Commons is part of the code
+!/GUI/author_categories.json
 # Internal documentation on the job signatures (not for the public repo)
 /GUI/Job_signature.md
 # Internal documentation on the encryption keys & CSRF protection (not for the public repo)
